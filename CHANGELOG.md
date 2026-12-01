@@ -1,3 +1,9 @@
+## 3.9.4 (2026-12-01)
+
+### 兼容性
+
+- `get_transactions` 的 `start_time` / `end_time` 标记为废弃，传入时会打 warning 日志，后续版本将删除，请改用 `since_date` / `to_date`（`yyyyMMdd`，sdk >= 3.5.0）。
+
 ## 3.9.3 (2026-11-26)
 
 ### New
