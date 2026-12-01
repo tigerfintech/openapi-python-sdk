@@ -1150,8 +1150,8 @@ class TradeClient(TigerOpenClient):
         :param order_id: order's id
         :param symbol: symbol of contract, like 'AAPL', '00700', 'CL2201'
         :param sec_type: security type. tigeropen.common.consts.SecurityType, like SecurityType.STK
-        :param start_time: timestamp in milliseconds, like 1641398400000
-        :param end_time: timestamp in milliseconds, like 1641398400000
+        :param start_time: deprecated, will be removed in a future version; use since_date instead
+        :param end_time: deprecated, will be removed in a future version; use to_date instead
         :param limit: limit number of response
         :param expiry: expiry date of Option. 'yyyyMMdd', like '220121'
         :param strike: strike price of Option
@@ -1162,6 +1162,10 @@ class TradeClient(TigerOpenClient):
         :param lang: language. tigeropen.common.consts.Language
         :return:
         """
+        if start_time is not None or end_time is not None:
+            logging.getLogger('tiger_openapi').warning(
+                'get_transactions: start_time/end_time are deprecated and will be removed in a future version, '
+                'use since_date/to_date instead')
         params = TransactionsParams()
         params.account = account if account else self._account
         params.secret_key = self._secret_key

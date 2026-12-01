@@ -801,6 +801,11 @@ class TestTradeClient(unittest.TestCase):
             self.assertEqual(t1.transacted_at, '2025-10-01 12:00:07')
             self.assertEqual(getattr(t1, 'transaction_time'), 1759291207230)
 
+            # deprecated start_time triggers a warning
+            with self.assertLogs('tiger_openapi', level='WARNING') as cm:
+                self.client.get_transactions(start_time=1641398400000)
+            self.assertIn('deprecated', cm.output[0])
+
     def test_get_prime_assets(self):
         if self.is_mock:
             mock_data = {
