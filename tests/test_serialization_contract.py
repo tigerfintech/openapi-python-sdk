@@ -264,6 +264,17 @@ class TestQuoteRequestWireKeys(unittest.TestCase):
         self.assertIn('symbols', d)
         self.assertEqual(d['symbols'], ['AAPL', 'TSLA'])
 
+    def test_multiple_quote_include_overnight_wire_key(self):
+        params = MultipleQuoteParams()
+        self.assertNotIn('include_overnight', params.to_openapi_dict())
+        for value in (True, False, None):
+            params.include_overnight = value
+            wire = params.to_openapi_dict()
+            self.assertNotIn('includeOvernight', wire)
+            self.assertEqual('include_overnight' in wire, value is not None)
+            if value is not None:
+                self.assertIs(wire['include_overnight'], value)
+
     def test_depth_quote_symbols_wire_key(self):
         """DepthQuoteParams uses 'symbols' (list), not 'symbol'."""
         p = DepthQuoteParams()
