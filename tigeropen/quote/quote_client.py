@@ -354,13 +354,16 @@ class QuoteClient(TigerOpenClient):
             symbols: list[str],
             include_hour_trading: Optional[bool] = False,
             lang: Optional[Union[str, Language]] = None,
-            sec_type: Optional[Union[SecurityType, str]] = None) -> pd.DataFrame:
+            sec_type: Optional[Union[SecurityType, str]] = None,
+            include_overnight: Optional[bool] = None) -> pd.DataFrame:
         """
         Get stock realtime quote. 获取股票实时行情
 
         :param symbols: Stock symbols list. 股票代码列表
         :param lang: Language. 语言. Available options: zh_CN/zh_TW/en_US
         :param include_hour_trading: Is include hour trading. 是否包含盘前盘后
+        :param include_overnight: Include US overnight data when True; None omits the parameter (default),
+            False disables it. Independent of include_hour_trading.
         :return: pandas.DataFrame. The columns are as follows:
             symbol: Stock symbol. 股票代码
             ask_price: Ask price. 卖一价
@@ -383,6 +386,15 @@ class QuoteClient(TigerOpenClient):
             hour_trading_latest_time: Hour trading latest time. 盘前盘后交易的最新成交时间
             hour_trading_volume: Hour trading volume. 盘前盘后交易的成交量
             hour_trading_timestamp: Hour trading timestamp. 盘前盘后交易的时间戳
+            overnight_trading_latest_price: Overnight latest price
+            overnight_trading_pre_close: Overnight previous close
+            overnight_trading_volume: Overnight volume
+            overnight_trading_amount: Overnight turnover
+            overnight_trading_change: Overnight price change
+            overnight_trading_change_rate: Overnight price change rate
+            overnight_trading_amplitude: Overnight amplitude
+            overnight_trading_timestamp: Overnight quote timestamp in milliseconds
+            overnight_trading_trading_status: Overnight trading status
             status: Trading status. 交易状态:
                 UNKNOWN: 未知
                 NORMAL: 正常
@@ -391,6 +403,9 @@ class QuoteClient(TigerOpenClient):
                 NEW: 新股
                 ALTER: 变更
 
+        Overnight columns are added when a snapshot is returned; rows without one have missing values.
+        Symbol and bid/ask fields remain in the outer columns.
+
         :return example:
        symbol    open    high     low   close  pre_close  latest_price    latest_time  ask_price  ask_size  bid_price  bid_size    volume  status  adj_pre_close hour_trading_tag  hour_trading_latest_price  hour_trading_pre_close hour_trading_latest_time  hour_trading_volume  hour_trading_timestamp
      0   AAPL  227.92  229.56  224.76  227.18     229.09        227.18  1754942400000     226.38       363      226.3       227  61806132  NORMAL         227.18          Pre-Mkt                     226.37                  227.18                04:31 EDT                 5841           1754987488932
@@ -398,6 +413,7 @@ class QuoteClient(TigerOpenClient):
         params = MultipleQuoteParams()
         params.symbols = self._format_to_list(symbols)
         params.include_hour_trading = include_hour_trading
+        params.include_overnight = include_overnight
         params.lang = get_enum_value(lang) if lang else get_enum_value(
             self._lang)
         params.sec_type = get_enum_value(sec_type)

@@ -41,6 +41,22 @@ class TestOrderTypeRestrictionClassification(unittest.TestCase):
             "trading hours supported when trading fractional shares.)")
         self.assertTrue(_is_order_type_restriction(exc))
 
+    def test_current_session_fractional_share_rejection(self):
+        exc = _BoundaryError(
+            'standard account response error(bad_request:Orders that '
+            'include a fraction of a share cannot be traded during this '
+            'session. You may choose to another "Trading Hour" or adjust '
+            'your order quantity to include only whole shares.)')
+        self.assertTrue(_is_order_type_restriction(exc))
+        self.assertFalse(_is_trading_hours_error(exc))
+
+    def test_invalid_fractional_quantity_is_not_a_session_restriction(self):
+        exc = _BoundaryError(
+            'standard account response error(bad_request:Orders that '
+            'include a fraction of a share have an invalid quantity.)')
+        self.assertFalse(_is_order_type_restriction(exc))
+        self.assertFalse(_is_trading_hours_error(exc))
+
     def test_market_closed_is_not_order_type_restriction(self):
         # 「市场已收盘」属于 hours 分类(需市场状态复核),不能混进
         # 无条件 skip 的 order-type restriction。

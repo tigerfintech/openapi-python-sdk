@@ -234,6 +234,7 @@ class MultipleQuoteParams(MarketParams):
         self._symbols = None
         self._symbol = None
         self._include_hour_trading = None
+        self._include_overnight = None
         self._include_ask_bid = None
         self._right = None
         self._period = None
@@ -270,6 +271,14 @@ class MultipleQuoteParams(MarketParams):
     @include_hour_trading.setter
     def include_hour_trading(self, value):
         self._include_hour_trading = value
+
+    @property
+    def include_overnight(self):
+        return self._include_overnight
+
+    @include_overnight.setter
+    def include_overnight(self, value):
+        self._include_overnight = value
 
     @property
     def include_ask_bid(self):
@@ -378,6 +387,9 @@ class MultipleQuoteParams(MarketParams):
 
         if self.include_hour_trading is not None:
             params['include_hour_trading'] = self.include_hour_trading
+
+        if self.include_overnight is not None:
+            params['include_overnight'] = self.include_overnight
 
         if self.include_ask_bid is not None:
             params['include_ask_bid'] = self.include_ask_bid

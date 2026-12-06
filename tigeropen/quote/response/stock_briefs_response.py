@@ -11,6 +11,10 @@ from tigeropen.common.response import TigerResponse
 from tigeropen.common.util import string_utils
 
 HOUR_TRADING_KEY = "hour_trading"
+OVERNIGHT_TRADING_KEY = "overnight_trading"
+OVERNIGHT_TRADING_EXCLUDED_FIELDS = (
+    "symbol", "ask_price", "ask_size", "bid_price", "bid_size",
+)
 
 
 class StockBriefsResponse(TigerResponse):
@@ -32,5 +36,10 @@ class StockBriefsResponse(TigerResponse):
                 if hour_trading:
                     for k, v in hour_trading.items():
                         item_data[HOUR_TRADING_KEY + '_' + k] = v
+                overnight_trading = item_data.pop(OVERNIGHT_TRADING_KEY, None)
+                if isinstance(overnight_trading, dict):
+                    for field, value in overnight_trading.items():
+                        if field not in OVERNIGHT_TRADING_EXCLUDED_FIELDS:
+                            item_data[OVERNIGHT_TRADING_KEY + '_' + field] = value
                 brief_data.append(item_data)
             self.briefs = pd.DataFrame(brief_data)
