@@ -90,6 +90,7 @@ _ORDER_TYPE_RESTRICTION_KEYWORDS = (
     "you can only trade during regular trading hours",
     "only regular trading hours supported when trading fractional shares",
     "fraction of a share cannot be traded during the overnight session",
+    "fraction of a share cannot be traded during this session",
     "the time range for the order",
     "outside of regular trading hours",
     "please wait for the next trading day to retry",
