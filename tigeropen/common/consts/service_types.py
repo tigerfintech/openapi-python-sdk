@@ -100,6 +100,9 @@ OPTION_DEPTH = "option_depth"
 ALL_HK_OPTION_SYMBOLS = "all_hk_option_symbols"
 OPTION_TIMELINE = "option_timeline"
 OPTION_ANALYSIS = "option_analysis"
+OPTION_GEX = "option_gex"
+OPTION_VOLUME_DISTRIBUTION = "option_volume_distribution"
+OPTION_MAX_PAIN = "option_max_pain"
 
 
 # 期货行情

@@ -24,7 +24,8 @@ from tigeropen.common.consts.service_types import GRAB_QUOTE_PERMISSION, QUOTE_D
     STOCK_BROKER, CAPITAL_FLOW, CAPITAL_DISTRIBUTION, WARRANT_REAL_TIME_QUOTE, WARRANT_FILTER, MARKET_SCANNER_TAGS, \
     KLINE_QUOTA, FUND_ALL_SYMBOLS, FUND_CONTRACTS, FUND_QUOTE, FUND_HISTORY_QUOTE, FINANCIAL_CURRENCY, \
     FINANCIAL_EXCHANGE_RATE, ALL_HK_OPTION_SYMBOLS, OPTION_DEPTH, BROKER_HOLD, OPTION_TIMELINE, FUTURE_DEPTH, \
-    FUTURE_HISTORY_MAIN_CONTRACT, OPTION_ANALYSIS, ADDON_ENTITLEMENTS
+    FUTURE_HISTORY_MAIN_CONTRACT, OPTION_ANALYSIS, ADDON_ENTITLEMENTS, OPTION_GEX, OPTION_VOLUME_DISTRIBUTION, \
+    OPTION_MAX_PAIN
 from tigeropen.common.consts.service_types import MARKET_STATE, ALL_SYMBOLS, ALL_SYMBOL_NAMES, BRIEF, \
     TIMELINE, KLINE, TRADE_TICK, OPTION_EXPIRATION, OPTION_CHAIN, FUTURE_EXCHANGE, OPTION_BRIEF, \
     OPTION_KLINE, OPTION_TRADE_TICK, FUTURE_KLINE, FUTURE_TICK, FUTURE_CONTRACT_BY_EXCHANGE_CODE, \
@@ -54,6 +55,7 @@ from tigeropen.quote.domain.addon_entitlement import AddonEntitlement
 from tigeropen.quote.domain.capital_distribution import CapitalDistribution
 from tigeropen.quote.domain.filter import SortFilterData, StockFilter, OptionFilter, ScannerResult
 from tigeropen.quote.domain.market_status import MarketStatus
+from tigeropen.quote.domain.option_analytics import OptionGex, OptionMaxPain, OptionVolumeDistribution
 from tigeropen.quote.domain.quote_brief import QuoteBrief
 from tigeropen.quote.domain.stock_broker import StockBroker
 from tigeropen.quote.request.model import MarketParams, MultipleQuoteParams, MultipleContractParams, \
@@ -61,6 +63,7 @@ from tigeropen.quote.request.model import MarketParams, MultipleQuoteParams, Mul
     SingleOptionQuoteParams, DepthQuoteParams, OptionChainParams, TradingCalendarParams, MarketScannerParams, \
     StockBrokerParams, CapitalParams, WarrantFilterParams, KlineQuotaParams, SymbolsParams, OptionContractsParams, \
     BrokerHoldParams, OptionAnalysisParams
+from tigeropen.quote.request.option_analytics import OptionAnalyticsParams, OptionExpiryAnalysisQuery, OptionGexQuery
 from tigeropen.quote.response.addon_entitlement_response import AddonEntitlementResponse
 from tigeropen.quote.response.broker_hold_response import BrokerHoldResponse
 from tigeropen.quote.response.capital_distribution_response import CapitalDistributionResponse
@@ -79,6 +82,9 @@ from tigeropen.quote.response.market_scanner_response import MarketScannerRespon
 from tigeropen.quote.response.market_status_response import MarketStatusResponse
 from tigeropen.quote.response.option_briefs_response import OptionBriefsResponse
 from tigeropen.quote.response.option_analysis_response import OptionAnalysisResponse
+from tigeropen.quote.response.option_analytics_response import (
+    OptionAnalyticsResponse, parse_gex, parse_max_pain, parse_volume_distribution,
+)
 from tigeropen.quote.response.option_chains_response import OptionChainsResponse
 from tigeropen.quote.response.option_depth_response import OptionDepthQuoteResponse
 from tigeropen.quote.response.option_expirations_response import OptionExpirationsResponse
@@ -1534,6 +1540,36 @@ class QuoteClient(TigerOpenClient):
                 raise ApiException(response.code, response.message)
         
         return []
+
+    def get_option_gex(self, items: List[OptionGexQuery],
+                       market: Optional[Union[Market, str]] = None) -> List[OptionGex]:
+        """Get GEX aggregates for up to 10 US root symbols. 查询美股期权 GEX。
+
+        Set ``OptionGexQuery.expiries`` to select up to 30 series/expiry pairs per symbol.
+        If omitted, the server selects the default expirations.
+        """
+        request = OpenApiRequest(OPTION_GEX, biz_model=OptionAnalyticsParams(items, market))
+        return OptionAnalyticsResponse().parse_results(self.__fetch_data(request), parse_gex)
+
+    def get_option_volume_distribution(
+            self, items: List[OptionExpiryAnalysisQuery], market: Optional[Union[Market, str]] = None,
+            delay: Optional[bool] = None) -> List[OptionVolumeDistribution]:
+        """Get volume and open interest by strike for up to 100 US option queries. 查询美股期权成交量和持仓量分布。
+
+        Results preserve the call/put groups by strike. One query may return multiple expirations.
+        """
+        request = OpenApiRequest(OPTION_VOLUME_DISTRIBUTION, biz_model=OptionAnalyticsParams(items, market, delay))
+        return OptionAnalyticsResponse().parse_results(self.__fetch_data(request), parse_volume_distribution)
+
+    def get_option_max_pain(self, items: List[OptionExpiryAnalysisQuery],
+                            market: Optional[Union[Market, str]] = None,
+                            delay: Optional[bool] = None) -> List[OptionMaxPain]:
+        """Get Max Pain and payouts by strike for up to 10 US option queries. 查询美股期权 Max Pain。
+
+        Each result represents a single expiration. One query may return multiple expirations.
+        """
+        request = OpenApiRequest(OPTION_MAX_PAIN, biz_model=OptionAnalyticsParams(items, market, delay))
+        return OptionAnalyticsResponse().parse_results(self.__fetch_data(request), parse_max_pain)
 
     def get_future_exchanges(
             self,
