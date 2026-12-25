@@ -1,3 +1,9 @@
+## 3.9.6 (2026-12-25)
+
+### New
+
+- `QuoteClient` 新增 `get_option_gex`、`get_option_volume_distribution`、`get_option_max_pain`，支持查询美股期权 GEX、成交量与持仓量分布及 Max Pain，返回结构化对象。
+
 ## 3.9.5 (2026-12-04)
 
 ### New
