@@ -32,9 +32,12 @@ from tests.integ._helpers import (
     _is_order_type_restriction,
     _is_rate_limit_error,
     _is_trading_hours_error,
+    _TERMINAL_ORDER_KEYWORDS,
     call_with_rate_limit_handling,
+    cancel_order_tolerating_terminal,
     is_market_open_including_extended,
     is_market_trading,
+    is_trade_permission_error,
     place_order_with_rate_limit_handling,
     resolve_hk_option_symbol,
 )
@@ -45,41 +48,6 @@ SAFE_BUY_PRICE = 0.01           # buy at 1 cent → will not fill
 SAFE_SELL_PRICE = 999_999.0     # sell at 999,999 → will not fill
 SAFE_STOP_BUY_TRIGGER = 999_999.0   # STP BUY trigger far above market
 SAFE_STOP_SELL_TRIGGER = 0.01       # STP SELL trigger far below market
-
-# Error messages we treat as legitimate skips (permission / license boundary).
-_PERMISSION_ERROR_KEYWORDS = (
-    "access forbidden", "forbidden", "no permission", "not supported",
-    "license", "not open", "not enabled", "not available for this account",
-    "no token", "TBNZ",
-    # Symbol / instrument-level boundaries — the SDK marshaled fine, the
-    # server just refuses this particular symbol for this account.
-    "don't support trading of this stock",
-    "don’t support trading",  # smart quote variant
-    "unsupported instrument", "instrument not tradable",
-    # Session/state boundaries where only certain order types are accepted.
-    "only limit orders are supported",
-    "auction order is not allowed at this moment",
-    # Account-level market permission (e.g. no A-share license).
-    # Keep specific variants only; the generic "does not support" was too broad
-    # and would swallow non-permission errors (e.g. "contract does not support ...").
-    "does not support stock long",
-    "does not support stock short",
-    # Location-based regulatory restriction (e.g. Mainland China investors may
-    # only close/reduce/transfer out, not open new positions) — depends on the
-    # caller's detected location, not a wire/marshaling bug.
-    "opening or adding to positions is temporarily unavailable",
-    # Cash-order-by-amount restricted to market order on this account tier.
-    # "only trade cash order by market order" is redundant — it's a substring
-    # of the broader match below, so only one entry is needed.
-    "cash order by market order",
-)
-
-# Error messages we treat as terminal-order tolerance (order state race).
-_TERMINAL_ORDER_KEYWORDS = (
-    "cannot be modified", "cannot be cancelled", "cannot be canceled",
-    "already cancelled", "already canceled", "already filled",
-    "not in a modifiable state", "invalid order status",
-)
 
 logger = logging.getLogger(__name__)
 
@@ -357,40 +325,12 @@ class TestIntegTradeClient(unittest.TestCase):
             return None
 
     def _skip_or_raise_on_permission_error(self, exc, context=""):
-        """If the exception is a permission/license boundary, skip; else re-raise."""
-        msg = str(exc).lower()
-        if any(k.lower() in msg for k in _PERMISSION_ERROR_KEYWORDS):
+        if is_trade_permission_error(exc):
             self.skipTest(f"{context} — account boundary: {exc}")
         raise exc
 
     def _cancel_tolerating_terminal(self, order_id):
-        """Best-effort cancel; ignore 'already terminated' style errors.
-
-        This runs either in a ``finally`` or after the test's assertions have
-        already passed, so it must never change the verdict: hence
-        ``_skip_on_exhausted=False``. Letting the helper's ``pytest.skip``
-        escape would rewrite an already-passing test into a skip, because
-        ``Skipped`` derives from ``BaseException`` and slips past the
-        ``except ApiException`` below.
-        """
-        try:
-            # Rate limits are account-level, so this cleanup cancel gets
-            # throttled as readily as the place_order it follows — and a
-            # too_many_requests message matches no terminal-order keyword, so
-            # without the wrapper it would hit the `raise` below and fail a
-            # test whose actual assertions already passed.
-            call_with_rate_limit_handling(
-                self.client.cancel_order, id=order_id, _label="cancel_order",
-                _skip_on_exhausted=False)
-        except ApiException as e:
-            if not any(k in str(e).lower() for k in _TERMINAL_ORDER_KEYWORDS):
-                # The order is on a shared real account, so log the id: it is
-                # the only way to find what needs cancelling by hand.
-                logger.warning(
-                    f"cancel_order failed unexpectedly, order id={order_id} "
-                    f"may still be live: {e}")
-                raise
-            logger.info(f"Order {order_id} already terminated — skipping cancel: {e}")
+        cancel_order_tolerating_terminal(self.client, order_id)
 
     def _place_with_rate_limit_retry(self, order, *, context, max_retries=3):
         """place_order with backoff-then-skip on 'too_many_requests'.

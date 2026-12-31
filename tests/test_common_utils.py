@@ -39,6 +39,8 @@ from tigeropen.common.util.order_utils import (
     limit_order_with_legs,
     market_order,
     market_order_by_amount,
+    moo_order,
+    moc_order,
     oca_order,
     order_leg,
     stop_limit_order,
@@ -155,12 +157,18 @@ class TestOrderUtils(unittest.TestCase):
             (trail_order('A', self.contract, 'SELL', 2, trailing_percent=5), 'TRAIL'),
             (auction_limit_order('A', self.contract, 'BUY', 2, 100, 'OPG'), 'AL'),
             (auction_market_order('A', self.contract, 'BUY', 2, 'OPG'), 'AM'),
+            (moo_order('A', self.contract, 'BUY', 2), 'MOO'),
+            (moc_order('A', self.contract, 'BUY', 2), 'MOC'),
         ]
         for order, order_type in orders:
             with self.subTest(order_type=order_type):
                 self.assertEqual(order.order_type, order_type)
                 self.assertEqual(order.account, 'A')
                 self.assertIs(order.contract, self.contract)
+                if order_type in ('MOO', 'MOC'):
+                    self.assertEqual(order.time_in_force, 'DAY')
+                    self.assertEqual(order.trading_session_type, 'RTH')
+                    self.assertIs(order.outside_rth, False)
 
         self.assertEqual(market_order_by_amount('A', self.contract, 'BUY', 1000).total_cash_amount, 1000)
         by_amount = limit_order_by_amount('A', self.contract, 'BUY', 1000, 99)

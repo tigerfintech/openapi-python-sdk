@@ -523,9 +523,11 @@ class TradeClient(TigerOpenClient):
             sort_by: Optional[Union['OrderSortBy', str]] = None,
             seg_type: Optional[Union[SegmentType, str]] = None,
             lang: Optional[Union[Language, str]] = None,
-            page_token: Optional[str] = None) -> Optional[List['Order']]:
+            page_token: Optional[str] = None,
+            is_conditional_order: Optional[bool] = None) -> Optional[List['Order']]:
         """
         Get order list. 获取订单列表
+        :param is_conditional_order: 是否查询条件订单；None 不过滤，false/true 原值发送。
         
         :param account: Account ID. 账户ID
         :param sec_type: Security type. 证券类型. From tigeropen.common.consts.SecurityType
@@ -589,6 +591,7 @@ class TradeClient(TigerOpenClient):
             self._lang)
         params.seg_type = get_enum_value(seg_type)
         params.page_token = page_token
+        params.is_conditional_order = is_conditional_order
         request = OpenApiRequest(ORDERS, biz_model=params)
         response_content = self.__fetch_data(request)
         if response_content:
@@ -846,6 +849,7 @@ class TradeClient(TigerOpenClient):
         :param outside_rth: 是否允许盘前盘后交易(美股专属)
         :param order_legs: 附加订单
         :param algo_params: 算法订单参数
+        :param kwargs: conditions 为七字段条件字典列表，trigger_count 为显式创建触发次数。
         """
         params = AccountsParams()
         params.account = account if account else self._account
@@ -886,6 +890,8 @@ class TradeClient(TigerOpenClient):
         """
         预览订单
         :param order:  Order 对象
+        :param order.conditions: 七字段条件字典列表，contract_info 不回发。
+        :param order.trigger_count: 与创建请求相同的显式触发次数，缺省不发送。
         :return: dict. 字段如下
             init_margin_before      下单前账户初始保证金
             init_margin             预计下单后的账户初始保证金
@@ -930,6 +936,8 @@ class TradeClient(TigerOpenClient):
         params.trading_session_type = get_enum_value(
             order.trading_session_type)
 
+        params.conditions = order.conditions
+        params.trigger_count = order.trigger_count
         request = OpenApiRequest(PREVIEW_ORDER, biz_model=params)
         response_content = self.__fetch_data(request)
         if response_content:
@@ -960,6 +968,8 @@ class TradeClient(TigerOpenClient):
             quantity: Order quantity. 订单数量
             
         Optional order attributes include:
+            conditions: 七字段条件字典列表，contract_info 不回发。
+            trigger_count: 显式创建触发次数，缺省不发送。
         可选的订单属性包括：
             limit_price: Limit price for limit orders. 限价订单的限价
             aux_price: Stop price for stop orders or price offset for trailing stop orders. 止损单的触发价格或跟踪止损单的价差
@@ -1005,6 +1015,8 @@ class TradeClient(TigerOpenClient):
         params.price_type = order.price_type
         params.start_time = order.start_time
         params.end_time = order.end_time
+        params.conditions = order.conditions
+        params.trigger_count = order.trigger_count
 
         request = OpenApiRequest(PLACE_ORDER, biz_model=params)
         response_content = self.__fetch_data(request)
@@ -1051,6 +1063,8 @@ class TradeClient(TigerOpenClient):
             quantity_scale: Quantity scale. 数量比例
             expire_time: Order expiration time. 订单过期时间
             adjust_limit: Adjust limit. 调整限制
+            conditions: 显式修改的七字段条件字典列表；不传则不回填原条件，不回发 contract_info。
+            trigger_count: 改单不支持，仅创建及创建预览使用；传入不会下发。
         :return: Global order ID if successfully modified. 如果修改成功，返回全局订单ID
         
         :return example:
@@ -1086,6 +1100,7 @@ class TradeClient(TigerOpenClient):
         params.price_type = kwargs.get('price_type', order.price_type)
         params.start_time = kwargs.get('start_time', order.start_time)
         params.end_time = kwargs.get('end_time', order.end_time)
+        params.conditions = kwargs.get('conditions')
         request = OpenApiRequest(MODIFY_ORDER, biz_model=params)
         response_content = self.__fetch_data(request)
         if response_content:

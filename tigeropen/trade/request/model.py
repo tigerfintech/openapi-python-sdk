@@ -5,7 +5,28 @@ Created on 2018/10/31
 @author: gaoan
 """
 from tigeropen.common.consts import OrderType, SecurityType
+from tigeropen.common.util.common_utils import get_enum_value
 from tigeropen.common.model import BaseParams
+
+
+CONDITION_REQUEST_FIELDS = (
+    'id', 'type', 'value', 'operator', 'conjunction',
+    'contract_id', 'trading_session_type'
+)
+
+
+def _serialize_conditions(conditions):
+    """Serialize request conditions without response-only contract_info."""
+    serialized = []
+    for condition in conditions:
+        if not isinstance(condition, dict):
+            raise TypeError('conditions 元素应为 dict，实际为 {}'.format(type(condition).__name__))
+        serialized.append({
+            field: get_enum_value(condition.get(field))
+            for field in CONDITION_REQUEST_FIELDS
+            if condition.get(field) is not None
+        })
+    return serialized
 
 
 class AccountsParams(BaseParams):
@@ -566,6 +587,7 @@ class OrdersParams(BaseParams):
         self._sort_by = None
         self._show_charges = None
         self._page_token = None
+        self._is_conditional_order = None
 
     @property
     def account(self):
@@ -687,6 +709,14 @@ class OrdersParams(BaseParams):
     def page_token(self, value):
         self._page_token = value
 
+    @property
+    def is_conditional_order(self):
+        return self._is_conditional_order
+
+    @is_conditional_order.setter
+    def is_conditional_order(self, value):
+        self._is_conditional_order = value
+
     def to_openapi_dict(self):
         params = super().to_openapi_dict()
         if self.account:
@@ -733,6 +763,9 @@ class OrdersParams(BaseParams):
 
         if self.page_token:
             params['page_token'] = self.page_token
+
+        if self.is_conditional_order is not None:
+            params['is_conditional_order'] = self.is_conditional_order
 
         return params
 
@@ -950,6 +983,8 @@ class PlaceModifyOrderParams(BaseParams):
         self.price_type = None
         self.start_time = None
         self.end_time = None
+        self.conditions = None
+        self.trigger_count = None
 
     def _parse_contract_param(self):
         params = dict()
@@ -1043,6 +1078,10 @@ class PlaceModifyOrderParams(BaseParams):
             params['start_time'] = self.start_time
         if self.end_time is not None:
             params['end_time'] = self.end_time
+        if self.conditions is not None:
+            params['conditions'] = _serialize_conditions(self.conditions)
+        if self.trigger_count is not None:
+            params['trigger_count'] = self.trigger_count
         return params
 
     def _parse_leg_param(self):
@@ -1103,6 +1142,10 @@ class PlaceModifyOrderParams(BaseParams):
                         oca_params['time_in_force'] = order_leg.time_in_force
                     if order_leg.outside_rth is not None:
                         oca_params['outside_rth'] = order_leg.outside_rth
+                    if order_leg.conditions is not None:
+                        oca_params['conditions'] = _serialize_conditions(order_leg.conditions)
+                    if order_leg.trigger_count is not None:
+                        oca_params['trigger_count'] = order_leg.trigger_count
                     params['oca_orders'].append(oca_params)
         return params
 

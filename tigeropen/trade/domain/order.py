@@ -21,6 +21,7 @@ class Order:
                  "contract_legs", "filled_scale", "total_cash_amount", "filled_cash_amount",
                  "refund_cash_amount", "attr_list", "latest_price", "orders", "gst", "quantity_scale",
                  "trading_session_type", "charges",
+                 "conditions", "trigger_count",
                  "display_size", "min_display_size", "check_intervals", "price_type", "start_time", "end_time"]
 
     def __init__(self, account, contract, action, order_type=None, quantity=None, limit_price=None, aux_price=None,
@@ -72,6 +73,12 @@ class Order:
         :param price_type: 冰山订单价格类型，可选值：LIMIT_PRICE / ASK_PRICE / BID_PRICE / LATEST_PRICE
         :param start_time: 冰山订单生效开始时间（时间戳，毫秒）
         :param end_time: 冰山订单生效结束时间（时间戳，毫秒），必须大于 start_time
+        :param conditions: 条件字典列表。请求字段为 id/type/value/operator/conjunction/contract_id/trading_session_type，
+                           id 为分组编号，contract_id 为 Python int，value 为字符串。
+                           type, operator and conjunction accept OrderConditionType, OrderConditionOperator
+                           and OrderConditionConjunction enums or strings; trading_session_type accepts TradingSessionType.
+                           查询响应的 contract_info 为可空字典，八个子字段保持字符串，发送请求时不回发。
+        :param trigger_count: 创建及创建预览的显式触发次数，缺省不发送；不用于改单。
         """
 
         self.id = id
@@ -134,6 +141,8 @@ class Order:
         self.price_type = kwargs.get('price_type')
         self.start_time = kwargs.get('start_time')
         self.end_time = kwargs.get('end_time')
+        self.conditions = kwargs.get('conditions')
+        self.trigger_count = kwargs.get('trigger_count')
 
     def to_dict(self):
         dct = {name: getattr(self, name) for name in self.__slots__ if name not in ORDER_FIELDS_TO_IGNORE}
@@ -185,11 +194,11 @@ class Order:
 
 class OrderLeg:
     """
-    附加订单
+    Attached order or OCA member. Condition fields apply to OCA members.
     """
 
     def __init__(self, leg_type, price, time_in_force='DAY', outside_rth=None, limit_price=None, trailing_percent=None,
-                 trailing_amount=None, quantity=None):
+                 trailing_amount=None, quantity=None, conditions=None, trigger_count=None):
         """
         :param leg_type: 附加订单类型(仅限价单支持). PROFIT 止盈单; LOSS 止损单
         :param price: 附加订单触发价格
@@ -198,6 +207,8 @@ class OrderLeg:
         :param limit_price: attached stop loss order's limit price
         :param trailing_percent: attached trailing stop loss order's trailing percent
         :param trailing_amount: attached trailing stop loss order's trailing amount
+        :param conditions: conditions explicitly assigned to this OCA member
+        :param trigger_count: trigger count explicitly assigned to this OCA member
         """
         self.leg_type = leg_type
         self.price = price
@@ -207,6 +218,8 @@ class OrderLeg:
         self.trailing_percent = trailing_percent
         self.trailing_amount = trailing_amount
         self.quantity = quantity
+        self.conditions = conditions
+        self.trigger_count = trigger_count
 
     def to_dict(self):
         return self.__dict__

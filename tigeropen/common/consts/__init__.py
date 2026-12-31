@@ -225,6 +225,34 @@ class OrderType(Enum):
     VWAP = 'VWAP'  # 'Volume Weighted Average Price'  成交量加权平均价格算法
     OCA = 'OCA'
     ICEBERG = 'ICEBERG'  # 冰山订单
+    MOO = 'MOO'  # 开盘市价单
+    MOC = 'MOC'  # 收盘市价单
+
+
+@unique
+class OrderConditionType(Enum):
+    """Price type used to evaluate an order condition."""
+    PRICE = 'PRICE'          # Instrument price
+    ASK_PRICE = 'ASK_PRICE'  # Best ask price
+    BID_PRICE = 'BID_PRICE'  # Best bid price
+
+
+@unique
+class OrderConditionOperator(Enum):
+    """Comparison operator for an order condition."""
+    EQ = 'EQ'  # Equal to
+    NE = 'NE'  # Not equal to
+    GT = 'GT'  # Greater than
+    LT = 'LT'  # Less than
+    GE = 'GE'  # Greater than or equal to
+    LE = 'LE'  # Less than or equal to
+
+
+@unique
+class OrderConditionConjunction(Enum):
+    """Logical operator connecting order conditions."""
+    AND = 'AND'  # All connected conditions must be satisfied
+    OR = 'OR'    # At least one connected condition must be satisfied
 
 
 @unique
