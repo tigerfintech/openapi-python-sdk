@@ -26,8 +26,61 @@ from typing import Optional
 
 import pytest
 import pytz
+from tigeropen.common.exceptions import ApiException
 
 logger = logging.getLogger(__name__)
+
+_PERMISSION_ERROR_KEYWORDS = (
+    "access forbidden", "forbidden", "no permission", "not supported",
+    "license", "not open", "not enabled", "not available for this account",
+    "no token", "TBNZ",
+    # Symbol / instrument-level boundaries — the SDK marshaled fine, the
+    # server just refuses this particular symbol for this account.
+    "don't support trading of this stock",
+    "don’t support trading",  # smart quote variant
+    "unsupported instrument", "instrument not tradable",
+    # Session/state boundaries where only certain order types are accepted.
+    "only limit orders are supported",
+    "auction order is not allowed at this moment",
+    # Account-level market permission (e.g. no A-share license).
+    # Keep specific variants only; the generic "does not support" was too broad
+    # and would swallow non-permission errors (e.g. "contract does not support ...").
+    "does not support stock long",
+    "does not support stock short",
+    # Location-based regulatory restriction (e.g. Mainland China investors may
+    # only close/reduce/transfer out, not open new positions) — depends on the
+    # caller's detected location, not a wire/marshaling bug.
+    "opening or adding to positions is temporarily unavailable",
+    # Cash-order-by-amount restricted to market order on this account tier.
+    # "only trade cash order by market order" is redundant — it's a substring
+    # of the broader match below, so only one entry is needed.
+    "cash order by market order",
+)
+
+# Error messages we treat as terminal-order tolerance (order state race).
+_TERMINAL_ORDER_KEYWORDS = (
+    "cannot be modified", "cannot be cancelled", "cannot be canceled",
+    "already cancelled", "already canceled", "already filled",
+    "not in a modifiable state", "invalid order status",
+)
+
+
+def is_trade_permission_error(error):
+    message = str(error).lower()
+    return any(keyword.lower() in message for keyword in _PERMISSION_ERROR_KEYWORDS)
+
+
+def cancel_order_tolerating_terminal(client, order_id):
+    """Cancel an order without treating an already-terminal order as a failure."""
+    try:
+        call_with_rate_limit_handling(
+            client.cancel_order, id=order_id, _label="cancel_order", _skip_on_exhausted=False
+        )
+    except ApiException as error:
+        if not any(keyword in str(error).lower() for keyword in _TERMINAL_ORDER_KEYWORDS):
+            logger.warning("Cancel failed; order id=%s may still be live: %s", order_id, error)
+            raise
+        logger.info("Order %s already terminal: %s", order_id, error)
 
 
 # ---------------------------------------------------------------------------

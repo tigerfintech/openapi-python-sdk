@@ -1,6 +1,8 @@
 import unittest
 
-from tigeropen.common.consts import OrderType
+from tigeropen.common.consts import (
+    OrderType, TradingSessionType, OrderConditionType, OrderConditionOperator, OrderConditionConjunction,
+)
 from tigeropen.common.consts.filter_fields import MultiTagField
 from tigeropen.common.util.contract_utils import cc_contract, option_contract_by_symbol, stock_contract
 from tigeropen.common.util.order_utils import algo_order_params, order_leg
@@ -245,6 +247,60 @@ class TestQuoteRequestModels(unittest.TestCase):
 
 class TestTradeRequestModels(unittest.TestCase):
 
+    def test_condition_request_fields(self):
+        params = PlaceModifyOrderParams()
+        params.conditions = [{
+            'id': 1,
+            'type': OrderConditionType.PRICE,
+            'value': '100.0000',
+            'operator': OrderConditionOperator.GE,
+            'conjunction': OrderConditionConjunction.AND,
+            'contract_id': 9223372036854775807,
+            'trading_session_type': TradingSessionType.RTH,
+            'contract_info': {'symbol': 'SPY'},
+        }]
+        params.trigger_count = 1
+        result = params.to_openapi_dict()
+        self.assertEqual(result['trigger_count'], 1)
+        self.assertEqual(result['conditions'], [{
+            'id': 1,
+            'type': 'PRICE',
+            'value': '100.0000',
+            'operator': 'GE',
+            'conjunction': 'AND',
+            'contract_id': 9223372036854775807,
+            'trading_session_type': 'RTH',
+        }])
+        # String values remain supported by the same serialization path.
+        params.conditions[0].update(
+            type='PRICE', operator='GE', conjunction='AND', trading_session_type='RTH'
+        )
+        self.assertEqual(params.to_openapi_dict(), result)
+
+    def test_conditions_absent_and_explicitly_empty(self):
+        params = PlaceModifyOrderParams()
+        self.assertNotIn('conditions', params.to_openapi_dict())
+        self.assertNotIn('trigger_count', params.to_openapi_dict())
+        params.conditions = []
+        self.assertEqual(params.to_openapi_dict()['conditions'], [])
+
+    def test_conditional_order_query_boolean(self):
+        params = OrdersParams()
+        for value in (None, False, True):
+            with self.subTest(value=value):
+                params.is_conditional_order = value
+                result = params.to_openapi_dict()
+                if value is None:
+                    self.assertNotIn('is_conditional_order', result)
+                else:
+                    self.assertIs(result['is_conditional_order'], value)
+
+    def test_null_condition_element_is_rejected(self):
+        params = PlaceModifyOrderParams()
+        params.conditions = [None]
+        with self.assertRaisesRegex(TypeError, 'conditions'):
+            params.to_openapi_dict()
+
     def assert_model(self, cls, values, expected=None):
         model = cls()
         for field, value in values.items():
@@ -408,6 +464,31 @@ class TestTradeRequestModels(unittest.TestCase):
         self.assertEqual(result['oca_orders'][1]['aux_price'], 90)
         self.assertFalse(result['oca_orders'][1]['outside_rth'])
         self.assertEqual(result['oca_orders'][2]['limit_price'], 84)
+
+    def test_place_modify_order_oca_member_conditions_are_independent(self):
+        params = PlaceModifyOrderParams()
+        params.account = 'A'
+        params.contract = stock_contract('AAPL', 'USD')
+        params.action = 'BUY'
+        params.order_type = OrderType.OCA.value
+        params.quantity = 1
+        params.conditions = [{'id': 99, 'type': 'PRICE', 'value': '1', 'operator': 'GE'}]
+        params.order_legs = [
+            order_leg(
+                'LMT',
+                price=0.01,
+                conditions=[{'id': 1, 'type': 'PRICE', 'value': '999999.0000', 'operator': 'GT'}],
+                trigger_count=1,
+            ),
+            order_leg('STP', price=999999),
+        ]
+
+        result = params.to_openapi_dict()
+        self.assertEqual(result['conditions'][0]['id'], 99)
+        self.assertEqual(result['oca_orders'][0]['conditions'][0]['id'], 1)
+        self.assertEqual(result['oca_orders'][0]['trigger_count'], 1)
+        self.assertNotIn('conditions', result['oca_orders'][1])
+        self.assertNotIn('trigger_count', result['oca_orders'][1])
 
     def test_position_transfer_and_option_exercise_models(self):
         transfer = PositionTransferParams()

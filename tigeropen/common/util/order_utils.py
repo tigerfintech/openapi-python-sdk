@@ -6,7 +6,7 @@ Created on 2018/11/1
 """
 from tigeropen.trade.domain.contract import ContractLeg
 from tigeropen.trade.domain.order import Order, OrderLeg, AlgoParams
-from tigeropen.common.consts import OrderStatus, OrderType, PriceType
+from tigeropen.common.consts import OrderStatus, OrderType, PriceType, TradingSessionType
 
 
 def market_order(account, contract, action, quantity, time_in_force='DAY'):
@@ -31,6 +31,24 @@ def market_order_by_amount(account, contract, action, amount, time_in_force='DAY
     :return:
     """
     return Order(account, contract, action, 'MKT', total_cash_amount=amount, time_in_force=time_in_force)
+
+
+def moo_order(account, contract, action, quantity, time_in_force='DAY'):
+    """创建开盘市价单，默认 DAY/RTH；可通过参数或 Order 属性显式覆盖。"""
+    return Order(
+        account, contract, action, OrderType.MOO.value, quantity,
+        time_in_force=time_in_force, outside_rth=False,
+        trading_session_type=TradingSessionType.RTH.value
+    )
+
+
+def moc_order(account, contract, action, quantity, time_in_force='DAY'):
+    """创建收盘市价单，默认 DAY/RTH；可通过参数或 Order 属性显式覆盖。"""
+    return Order(
+        account, contract, action, OrderType.MOC.value, quantity,
+        time_in_force=time_in_force, outside_rth=False,
+        trading_session_type=TradingSessionType.RTH.value
+    )
 
 
 def limit_order(account, contract, action, quantity, limit_price, time_in_force='DAY'):
@@ -130,7 +148,7 @@ def auction_market_order(account, contract, action, quantity, time_in_force='DAY
 
 
 def order_leg(leg_type, price=None, time_in_force='DAY', outside_rth=None, limit_price=None, trailing_percent=None,
-              trailing_amount=None, quantity=None):
+              trailing_amount=None, quantity=None, conditions=None, trigger_count=None):
     """
     附加订单
     :param leg_type: 附加订单类型. PROFIT 止盈单类型,  LOSS 止损单类型； LMT/STP/STP_LMT 仅OCA订单支持
@@ -141,12 +159,14 @@ def order_leg(leg_type, price=None, time_in_force='DAY', outside_rth=None, limit
     :param trailing_percent: attached trailing stop loss order's trailing percent
     :param trailing_amount: attached trailing stop loss order's trailing amount
     :param quantity: 数量
+    :param conditions: conditions explicitly assigned to this OCA member
+    :param trigger_count: trigger count explicitly assigned to this OCA member
     """
     if leg_type == OrderType.LMT.value and limit_price is None:
         limit_price = price
     return OrderLeg(leg_type=leg_type, price=price, time_in_force=time_in_force, outside_rth=outside_rth,
                     limit_price=limit_price, trailing_percent=trailing_percent, trailing_amount=trailing_amount,
-                    quantity=quantity)
+                    quantity=quantity, conditions=conditions, trigger_count=trigger_count)
 
 
 def limit_order_with_legs(account, contract, action, quantity, limit_price, order_legs=None, time_in_force='DAY'):

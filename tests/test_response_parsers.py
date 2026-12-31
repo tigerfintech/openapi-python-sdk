@@ -13,6 +13,7 @@ from tigeropen.quote.response.stock_briefs_response import StockBriefsResponse
 from tigeropen.quote.response.quote_timeline_response import QuoteTimelineResponse
 from tigeropen.quote.response.stock_short_interest_response import ShortInterestResponse
 from tigeropen.trade.response.assets_response import AssetsResponse
+from tigeropen.trade.response.orders_response import OrdersResponse
 from tigeropen.trade.response.segment_fund_response import (
     SegmentFundAvailableResponse,
     SegmentFundCancelResponse,
@@ -204,6 +205,38 @@ class TestDataframeResponses(unittest.TestCase):
 
 
 class TestTradeResponses(unittest.TestCase):
+
+    def test_order_condition_response_fields(self):
+        order = OrdersResponse.parse_order({
+            'triggerCount': 1,
+            'conditions': [{
+                'id': 1,
+                'type': 'PRICE',
+                'value': '100.0000',
+                'operator': 'GE',
+                'conjunction': 'AND',
+                'contractId': 9223372036854775807,
+                'tradingSessionType': 'RTH',
+                'contractInfo': {'symbol': 'SPY', 'secType': 'STK'},
+            }]
+        })
+        self.assertEqual(order.trigger_count, 1)
+        self.assertEqual(order.conditions, [{
+            'id': 1,
+            'type': 'PRICE',
+            'value': '100.0000',
+            'operator': 'GE',
+            'conjunction': 'AND',
+            'contract_id': 9223372036854775807,
+            'trading_session_type': 'RTH',
+            'contract_info': {'symbol': 'SPY', 'sec_type': 'STK'},
+        }])
+
+    def test_order_conditions_optional(self):
+        self.assertIsNone(OrdersResponse.parse_order({}).trigger_count)
+        for fields, expected in (({}, None), ({'conditions': None}, None), ({'conditions': []}, [])):
+            with self.subTest(fields=fields):
+                self.assertEqual(OrdersResponse.parse_order(fields).conditions, expected)
 
     def test_assets_response_dict_shapes(self):
         response = AssetsResponse()

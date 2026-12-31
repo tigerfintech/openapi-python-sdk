@@ -95,6 +95,9 @@ class Contract:
         self.underlying_contract_name = kwargs.get('underlying_contract_name')
         # Optional order type, time-in-force, and trading-session combinations.
         self.order_capabilities = kwargs.get('order_capabilities')
+        # None means the trading service did not provide conditional-order capabilities.
+        self.conditional_order_supported = kwargs.get('conditional_order_supported')
+        self.available_conditional_order_types = kwargs.get('available_conditional_order_types')
 
     @property
     def right(self):

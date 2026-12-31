@@ -15,11 +15,14 @@ from tigeropen.tiger_open_client import TigerOpenClient
 from tigeropen.trade.trade_client import TradeClient
 from tigeropen.common.response import TigerResponse
 from tigeropen.common.request import OpenApiRequest
-from tigeropen.common.consts import Currency, SecurityType, OrderSortBy, AssetQuoteType
+from tigeropen.common.consts import (
+    Currency, SecurityType, OrderSortBy, AssetQuoteType, TradingSessionType,
+    OrderConditionType, OrderConditionOperator, OrderConditionConjunction,
+)
 from tigeropen.common.util.contract_utils import stock_contract, option_contract_by_symbol, future_contract, \
      war_contract_by_symbol, iopt_contract_by_symbol
 from tigeropen.common.util.order_utils import limit_order, limit_order_with_legs, order_leg, algo_order_params, \
-    algo_order
+    algo_order, moo_order, moc_order
 from tigeropen.tiger_open_config import get_client_config
 
 logging.basicConfig(level=logging.INFO,
@@ -47,6 +50,8 @@ def get_account_apis():
     openapi_client.get_managed_accounts()
     # 获取订单
     openapi_client.get_orders()
+    # 只查询条件订单；False 只查询普通订单，None 不增加此过滤
+    # openapi_client.get_orders(is_conditional_order=True)
     # 获取未成交订单
     # openapi_client.get_open_orders()
     # 获取已成交订单
@@ -125,11 +130,28 @@ def trade_apis():
     order = openapi_client.create_order(account, contract, 'BUY', 'LMT', 100, limit_price=5.0)
     # 或者本地构造订单对象
     # order = limit_order(account=account, contract=contract, action='BUY', quantity=100, limit_price=5.0)
+    # 开盘/收盘市价单仍通过原 place_order / preview_order 调用
+    # order = moo_order(account, contract, 'BUY', 100)
+    # order = moc_order(account, contract, 'BUY', 100)
+    # 条件订单：contract_id 是触发合约 ID，value 保持字符串精度；触发次数由调用者显式提供
+    # order.conditions = [{
+    #     'id': 1,
+    #     'type': OrderConditionType.PRICE,
+    #     'value': '100.0000',
+    #     'operator': OrderConditionOperator.GE,
+    #     'conjunction': OrderConditionConjunction.AND,
+    #     'contract_id': 9223372036854775807,
+    #     'trading_session_type': TradingSessionType.RTH,
+    # }]
+    # order.trigger_count = 3
+    # openapi_client.preview_order(order)  # 与随后 place_order 发送同一显式触发次数
     openapi_client.place_order(order)
 
     new_order = openapi_client.get_order(id=order.id)
     assert order.order_id == new_order.order_id
     openapi_client.modify_order(new_order, quantity=150)
+    # 条件修改必须显式提供；查询响应的 contract_info 不会回发，trigger_count 不用于改单
+    # openapi_client.modify_order(new_order, conditions=new_order.conditions)
     new_order = openapi_client.get_order(id=order.id)
     assert new_order.quantity == 150
     openapi_client.cancel_order(id=order.id)

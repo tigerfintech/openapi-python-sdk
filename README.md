@@ -842,6 +842,25 @@ cp -r tigeropen/examples/ai/skills/ .claude/skills/tigeropen/
 
 See the [Skills README](tigeropen/examples/ai/skills/README.md) for more installation methods.
 
+### Conditional orders and MOO/MOC
+
+Set `order.conditions` explicitly and use the same `order.trigger_count` for creation and its preview
+when needed. On modification, pass the new conditions explicitly and do not copy the trigger count.
+OCA and attached-order helpers do not generate conditions for legs; configure conditions on the
+applicable OCA member explicitly. Condition dictionaries accept snake_case request keys, including
+`contract_id` and `trading_session_type`; manually supplied camelCase aliases are not accepted by the
+request whitelist. On modification, an explicit `trigger_count` is not sent and cannot change the count.
+`moo_order` and `moc_order` default to DAY, RTH, and `outside_rth=False`. Retain this combination for
+MOO/MOC; changing only the session does not automatically change `outside_rth` or make another
+session eligible. US STK supports MOO/MOC; FCN supports MOC only. Trading-session restrictions apply,
+and paper trading is not supported.
+
+The existing integration suite runs a preview and one ordinary conditional BUY limit-order
+round trip. Only the ordinary case tests modification. Multi-condition and attached cases
+place, query, and cancel only. Select them explicitly with `TIGER_CONDITIONAL_WRITE_API=true`,
+TEST credentials, a QA account, and an explicit QA Gateway in `TIGEROPEN_SERVER_URL`.
+Leave this option unset in scheduled jobs.
+
 ## Examples
 
 More examples are available in the [tigeropen/examples/](tigeropen/examples/) directory.

@@ -152,6 +152,10 @@ class OrdersResponse(TigerResponse):
             order.contract_legs = [OrderContractLeg(**camel_to_underline_obj(leg)) for leg in order_fields['legs']]
         if 'charges' in order_fields:
             order.charges = [Charge(**camel_to_underline_obj(charge)) for charge in order_fields['charges']]
+        if 'conditions' in order_fields:
+            order.conditions = camel_to_underline_obj(order_fields['conditions'])
+        if 'trigger_count' in order_fields:
+            order.trigger_count = order_fields.get('trigger_count')
         return order
 
     def __str__(self):

@@ -8,14 +8,16 @@ import pytest
 from tigeropen.common.consts import OrderStatus, OptionExerciseType, PriceType
 from tigeropen.common.util import web_utils
 from tigeropen.common.util.contract_utils import stock_contract
-from tigeropen.common.util.order_utils import limit_order, iceberg_order
+from tigeropen.common.util.order_utils import (
+    limit_order, iceberg_order, limit_order_with_legs, order_leg, moo_order, moc_order,
+)
 from tigeropen.trade.domain.contract import Contract
 from tigeropen.trade.domain.order import Order
 from tigeropen.trade.domain.transfer import TransferItem
 from tigeropen.trade.trade_client import TradeClient
 from tigeropen.trade.response.contracts_response import ContractsResponse
 
-from tests.support import client_config, is_integ_run
+from tests.support import client_config, is_integ_run, offline_client_config
 
 logger = logging.getLogger(__name__)
 handler = logging.StreamHandler()
@@ -52,6 +54,65 @@ def test_contract_without_order_capabilities():
     response = ContractsResponse()
     response.parse_response_content({'code': 0, 'data': {'symbol': 'AAPL'}})
     assert response.contracts[0].order_capabilities is None
+
+
+@pytest.mark.unit
+class TestConditionalTradeClient(unittest.TestCase):
+
+    def setUp(self):
+        self.client = TradeClient(offline_client_config(), logger=logger)
+        original = web_utils.do_request
+        self.addCleanup(setattr, web_utils, 'do_request', original)
+        web_utils.do_request = MagicMock(
+            return_value=json.dumps({'code': 0, 'data': {'id': 123}}).encode()
+        )
+
+    def request_body(self):
+        return json.loads(web_utils.do_request.call_args.kwargs['params']['biz_content'])
+
+    def test_create_and_preview_conditions(self):
+        order = limit_order('A', stock_contract('AAPL', 'USD'), 'BUY', 1, 10)
+        order.conditions = [{'id': 1, 'type': 'PRICE', 'value': '100', 'operator': 'GE'}]
+        order.trigger_count = 1
+        for method in ('place_order', 'preview_order'):
+            with self.subTest(method=method):
+                getattr(self.client, method)(order)
+                body = self.request_body()
+                self.assertEqual(body['conditions'], order.conditions)
+                self.assertEqual(body['trigger_count'], 1)
+
+    def test_modify_conditions_must_be_explicit(self):
+        order = limit_order('A', stock_contract('AAPL', 'USD'), 'BUY', 1, 10)
+        order.id = 123
+        order.conditions = [{'id': 1, 'type': 'PRICE', 'value': '100', 'operator': 'GE'}]
+        order.trigger_count = 1
+        self.client.modify_order(order, limit_price=11)
+        self.assertNotIn('conditions', self.request_body())
+        self.client.modify_order(order, conditions=order.conditions, trigger_count=2)
+        self.assertEqual(self.request_body()['conditions'], order.conditions)
+        self.assertNotIn('trigger_count', self.request_body())
+
+    def test_modify_moo_moc_preserves_outside_rth_false(self):
+        for factory, order_type in ((moo_order, 'MOO'), (moc_order, 'MOC')):
+            with self.subTest(order_type=order_type):
+                order = factory('A', stock_contract('AAPL', 'USD'), 'BUY', 1)
+                order.id = 123
+                self.client.modify_order(order)
+                body = self.request_body()
+                self.assertEqual(body['order_type'], order_type)
+                self.assertIs(body['outside_rth'], False)
+
+    def test_attached_order_preserves_parent_conditions(self):
+        order = limit_order_with_legs(
+            'A', stock_contract('AAPL', 'USD'), 'BUY', 1, 10,
+            [order_leg('PROFIT', price=150)]
+        )
+        order.conditions = [{'id': 1, 'type': 'PRICE', 'value': '100', 'operator': 'GE'}]
+        self.client.place_order(order)
+        body = self.request_body()
+        self.assertEqual(body['conditions'], order.conditions)
+        self.assertEqual(body['attach_type'], 'PROFIT')
+        self.assertEqual(body['profit_taker_price'], 150)
 
 
 class TestTradeClient(unittest.TestCase):
